@@ -1,0 +1,5 @@
+# Zensical build output
+site/
+
+# Videos live on the orphan 'media' branch and are copied in at build time
+docs/videos/

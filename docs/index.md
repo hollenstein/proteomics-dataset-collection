@@ -2,6 +2,13 @@
 
 > **Status: draft design proposal, 2026-11-04.** This document introduces the current vision for the project. It is work in progress. Names, formats, hosts and workflows can still change based on feedback from collaborators.
 
+This short video explains the concept in about two minutes:
+
+<video controls preload="metadata" width="100%">
+  <source src="videos/pdc-concept-explained.mp4" type="video/mp4">
+  Your browser cannot play this video. <a href="videos/pdc-concept-explained.mp4">Download the video</a>.
+</video>
+
 ## Introduction
 
 The Proteomics Dataset Collection is a community collection of small, reusable proteomics datasets. The datasets support software development, automated testing (CI), examples and teaching.

@@ -10,7 +10,7 @@ A particular focus is the creation and annotation of very small raw files and se
 
 This is the initial development repository for the project. The project structure, specifications, tooling, and long-term organizational home are still being developed.
 
-The [design overview](design/overview.md) describes the current vision for the project. It is a draft proposal.
+The [design overview](https://hollenstein.github.io/proteomics-dataset-collection/) describes the current vision for the project and includes a short video that explains the concept. It is a draft proposal. Its source is in [docs/index.md](docs/index.md).
 
 ## Background
 
