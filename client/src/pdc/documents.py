@@ -15,7 +15,7 @@ import jsonschema
 
 
 class DocumentError(ValueError):
-    """A document is not valid JSON or does not match its schema."""
+    """A document is not valid JSON, does not match its schema, or has invalid content."""
 
 
 @dataclass(frozen=True)

@@ -51,6 +51,7 @@ Created 2026-12-07. Status: active. One step = one commit. This phase plan is th
 - **Document hashes are written by a script** (owner, 2026-12-07). `tools/update_hashes.py` writes the SHA-256 of the manifest into the collection index, and of the collection index into the registry index. It creates no data files. The examples folder is `-text` in `.gitattributes`.
 - **Identifier pattern** (owner, 2026-12-07, during A1). Every `id` and `version` in the three schemas must match `^[A-Za-z0-9][A-Za-z0-9._-]*$`. They become folder names in the cache and parts of `collection/dataset@version`, so `..`, `/` and `@` are rejected by the schema; only source `path`s need the target path check of A3.
 - **Library errors** (owner, 2026-12-07, during A1). The library may define its own error classes where they make errors clearer. Documents that are not JSON or don't match their schema raise `pdc.DocumentError` (a `ValueError`), which names the document (`source`), the failing field and the reason; the original error is chained.
+- **Invalid manifest content** (owner, 2026-12-07, during A3). A source path that is not inside the dataset folder raises `DocumentError` (widened from "not JSON or not matching the schema" to "invalid content" as well), naming `dataset@version`. No separate error class. `fetch_dataset` checks all target paths before it downloads anything.
 - **Offline tests** (owner, 2026-12-07). Tests use a local manifest whose sources are temporary local files with `file://` URLs. Exactly one test, marked as needing the network and not run by default, downloads the real example dataset.
 
 ## Questions
@@ -73,18 +74,15 @@ None open.
   - `remote.py::read_document(url)` returns the bytes of a document from the examples folder, with `url` relative to it.
   - Test `tests/test_examples.py`: walks registry, collection index and manifest through `read_document`, checks the stored hashes and that every document parses.
 
-- [ ] **A3** `feat(client): download and fetch dataset files`. Blocked by: nothing.
-  - `remote.py::download(url, dest)` streams a URL with `urllib.request.urlopen` to `dest`, hashes while writing, and returns the SHA-256. It does not compare hashes; that happens in `fetch.py`, per the scope document.
-  - `fetch.py`: the cache constant (see Decided; add `platformdirs`) and one error class for hash mismatches that names the file and the expected and actual hash.
-  - `fetch_file(ds, path)`: if the file exists at its target path, return it. Otherwise download to a new file in `<cache>/tmp/`, compare the hash, then rename to the target path (`Path.replace`; `tmp/` and the dataset folder are on the same volume) or delete the temporary file and raise. An unknown `path` raises a clear error that names it.
-  - `fetch_dataset(ds)` does this for every source and returns the dataset folder `<cache>/datasets/<collection>/<dataset>/<version>/`, with `_local` when `Dataset.collection` is `None`.
-  - Target path check: compare resolved paths with `is_relative_to` on the dataset folder. A check on the string alone misses Windows drive paths such as `C:/x`.
-  - Export `fetch_dataset`, `fetch_file` and the error class.
-  - Tests, all offline (autouse fixture for the cache; a local manifest with `file://` sources in `tmp_path`): files land at their target paths with the right content; a second fetch does not download again; `fetch_file` fetches one file; a wrong hash raises the mismatch error and leaves no file in `tmp/` or at the target path; target paths with `..` or an absolute path are rejected; a local manifest goes under `_local`.
+- [x] **A3** `feat(client): download and fetch dataset files`. Blocked by: nothing.
+  - Done: in the commit with this summary (the plan update is amended into it), reviewed. Deviations: none. Review fixes, by owner decision: a target path outside the dataset folder raises `DocumentError` naming `dataset@version` (see Decided), and `fetch_dataset` checks all target paths before the first download. A download timeout went to the backlog.
+  - `remote.py::download(url, dest)` streams with `urllib`, hashes while writing and returns the SHA-256; it does not compare hashes.
+  - `fetch.py`: `CACHE_DIR` (`platformdirs`), `HashMismatchError(name, expected, actual)`, `fetch_dataset`, `fetch_file` (an unknown path raises `ValueError`), and the target path check, which compares resolved paths with `is_relative_to` and also rejects the dataset folder itself (`"."`). Downloads go to a `mkstemp` file in `<cache>/tmp/`, which is deleted on any failure.
+  - `pdc` exports `fetch_dataset`, `fetch_file` and `HashMismatchError`. The autouse fixture `cache_dir` in `tests/conftest.py` points `CACHE_DIR` to `tmp_path` for all tests.
 
 - [ ] **A4** `feat(client): resolve identifiers and list datasets through the registry`. Blocked by: nothing.
   - `resolve("collection/dataset@version")`: registry index, then collection index, then manifest, each through `read_document`; returns a `Dataset` with its collection set. The version is required; an identifier without one, or one the indexes don't list, raises a clear error that names the identifier.
-  - Check the SHA-256 of the collection index and manifest bytes against the entry that points to it (see Decided), with the error class from A3.
+  - Check the SHA-256 of the collection index and manifest bytes against the entry that points to it (see Decided), with `HashMismatchError` from A3; pass the document URL as its `name`.
   - Pass the document URL as `source` to the A1 parsers, so a `DocumentError` names the document.
   - `list_datasets()` returns all `collection/dataset@version` identifiers from the registry and collection indexes only, never the manifests. It reads collection indexes the same way as `resolve`, so their hashes are checked too.
   - Export `resolve` and `list_datasets`.
@@ -100,4 +98,4 @@ None open.
 
 ## Backlog
 
-Nothing yet.
+- A timeout for `urlopen` in `remote.download`: without one, a stalled connection can hang forever (found in the A3 review; owner agreed to defer it, 2026-12-07).
