@@ -1,6 +1,6 @@
 # Proteomics Dataset Collection: phase plan for the minimal client prototype
 
-Created 2026-12-07. Status: active. One step = one commit. This phase plan is the hand-over document between sessions; implement it with `<mm>/skills/implement-step/SKILL.md`. Single phase, so there is no roadmap and no `decisions.md`; decisions are in "Decided" below.
+Created 2026-12-07. Status: closed. One step = one commit. This phase plan is the hand-over document between sessions; implement it with `<mm>/skills/implement-step/SKILL.md`. Single phase, so there is no roadmap and no `decisions.md`; decisions are in "Decided" below.
 
 ## Context
 
@@ -85,11 +85,11 @@ None open.
   - `fetch.py`: `resolve` and `list_datasets` (exported), `REGISTRY_URL = "registry.json"`. Collection indexes and manifests are read through one hash-checking helper (`HashMismatchError` with the document URL as `name`); the URL is also the parsers' `source`. A malformed or unknown identifier raises a plain `ValueError` that names it, like `fetch_file`.
   - The pytest marker `network` is registered in `pyproject.toml` and deselected by `addopts`; `uv run pytest -m network` runs the one network test (checked). `tests/test_examples.py` was removed; the `resolve` and `list_datasets` tests in `tests/test_fetch.py` cover it.
 
-- [ ] **A5** `feat(client): add pdc CLI and usage docs`. Blocked by: nothing.
-  - `cli.py` with argparse: `pdc list` prints one identifier per line; `pdc fetch ID [PATH]` resolves `ID`, then fetches the whole dataset, or only `PATH`, and prints the returned path. Register the `pdc` entry point in `pyproject.toml`.
-  - A short usage section in `client/README.md`: the Python API (`resolve`, `fetch_dataset`, `fetch_file`, `load_manifest`), the two CLI commands, and how to run the network test: `uv run pytest -m network` (from A4). Running it by node ID alone deselects it, because `addopts` adds `-m 'not network'`.
-  - Not in this step: friendly error output (see Not planned).
-  - Tests (offline): `pdc list` output; `pdc fetch` with and without `PATH` prints a path that exists, with `resolve` or the download monkeypatched so no network is needed.
+- [x] **A5** `feat(client): add pdc CLI and usage docs`. Blocked by: nothing.
+  - Done: in the commit with this summary (the plan update is amended into it), reviewed. Deviations: none. Review fixes: the help shows `ID [PATH]` as in the docs, and the README says that commands run from `client/` and that files already present are not checked again. Not done (YAGNI): `python -m pdc.cli` support.
+  - `cli.py` with argparse (`pdc list`, `pdc fetch ID [PATH]`, no friendly error output) and the `pdc` entry point in `pyproject.toml`.
+  - Usage section in `client/README.md`: the Python API, the two CLI commands and how to run the network test.
+  - Tests in `tests/test_cli.py`: `pdc list` output, and `pdc fetch` with and without `PATH`, with `pdc.fetch.download` monkeypatched to return the expected hashes.
 
 ## Backlog
 
