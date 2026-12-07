@@ -1,6 +1,6 @@
 # Proteomics Dataset Collection: phase plan for the minimal client prototype
 
-Created 2026-12-07. Status: planned. One step = one commit. This phase plan is the hand-over document between sessions; implement it with `<mm>/skills/implement-step/SKILL.md`. Single phase, so there is no roadmap and no `decisions.md`; decisions are in "Decided" below.
+Created 2026-12-07. Status: active. One step = one commit. This phase plan is the hand-over document between sessions; implement it with `<mm>/skills/implement-step/SKILL.md`. Single phase, so there is no roadmap and no `decisions.md`; decisions are in "Decided" below.
 
 ## Context
 
@@ -49,6 +49,8 @@ Created 2026-12-07. Status: planned. One step = one commit. This phase plan is t
 - **Documents stay local** (owner, 2026-12-07). The registry index, collection index and manifest ship in `src/pdc/examples/`. `read_document(url)` is a mock that loads them from that folder, with URLs relative to it; it is the only place that knows where documents come from.
 - **Plain sources only** (owner, 2026-12-07). Zip support is dropped; the example data doesn't need it.
 - **Document hashes are written by a script** (owner, 2026-12-07). `tools/update_hashes.py` writes the SHA-256 of the manifest into the collection index, and of the collection index into the registry index. It creates no data files. The examples folder is `-text` in `.gitattributes`.
+- **Identifier pattern** (owner, 2026-12-07, during A1). Every `id` and `version` in the three schemas must match `^[A-Za-z0-9][A-Za-z0-9._-]*$`. They become folder names in the cache and parts of `collection/dataset@version`, so `..`, `/` and `@` are rejected by the schema; only source `path`s need the target path check of A3.
+- **Library errors** (owner, 2026-12-07, during A1). The library may define its own error classes where they make errors clearer. Documents that are not JSON or don't match their schema raise `pdc.DocumentError` (a `ValueError`), which names the document (`source`), the failing field and the reason; the original error is chained.
 - **Offline tests** (owner, 2026-12-07). Tests use a local manifest whose sources are temporary local files with `file://` URLs. Exactly one test, marked as needing the network and not run by default, downloads the real example dataset.
 
 ## Questions
@@ -57,20 +59,18 @@ None open.
 
 ## Steps
 
-- [ ] **A1** `feat(client): add package with document schemas and loaders`. Blocked by: nothing.
-  - Create `client/` with uv (`uv init --lib` or equivalent): package `pdc`, `uv_build` backend, dependency `jsonschema`, dev dependency `pytest`. Set `requires-python = ">=3.12"` by hand, and add a `.gitignore` that keeps `.venv` and build output out of git (see Facts).
-  - Three small JSON Schemas in `src/pdc/schemas/`, one per document, with the fields of the scope document. Manifest sources are plain only (`url`, `sha256`, `size`, `path`). No path rules in the schemas: the target path check is code in A3, per the scope document.
-  - `documents.py`: dataclasses for the three documents, and loaders that validate against the schema and return the dataclass. A2 and A4 load documents from bytes returned by `read_document`, and A4 hashes those bytes first, so make the loaders parse already-read content; `load_manifest(path)` reads a file and uses them. `load_manifest` returns a `Dataset` with `collection = None`; `Dataset` is the object every later API function takes. Export `load_manifest` and `Dataset` from `pdc/__init__.py`.
-  - Let `jsonschema.ValidationError` propagate; it already names the failing field. No wrapper error class.
-  - Not in this step: public loaders for the two index documents.
-  - Tests: each loader accepts a valid document and returns the dataclass; a manifest source without `sha256`, and a manifest without `version`, are rejected; `load_manifest` returns a `Dataset` without a collection.
+- [x] **A1** `feat(client): add package with document schemas and loaders`. Blocked by: nothing.
+  - Done: in the commit with this summary (the plan update is amended into it), reviewed. Deviations, by owner decision during the step: identifiers get a schema pattern, and the loaders raise `DocumentError` instead of letting `jsonschema.ValidationError` propagate (both in Decided).
+  - `client/` from `uv init --lib`: package `pdc`, `uv_build`, `requires-python >=3.12`, `.python-version` 3.12, `.gitignore` as in proteovault, `jsonschema` and dev `pytest`.
+  - Schemas in `src/pdc/schemas/` (`registry-index.json`, `collection-index.json`, `manifest.json`): `schema` is the constant `"0.1"`, no extra fields allowed, `sha256` is 64 lowercase hex characters, plain sources only, no path rules.
+  - `documents.py`: frozen dataclasses (`RegistryIndex`, `CollectionEntry`, `CollectionIndex`, `DatasetEntry`, `Manifest`, `Source`, `Dataset(manifest, collection)`; list fields are tuples), `parse_registry_index`, `parse_collection_index`, `parse_manifest` (each `(content: bytes | str, source: str)`), and `load_manifest(path)`. `pdc` exports `Dataset`, `DocumentError` and `load_manifest`; the index parsers have plain names in `documents.py` so A2 and A4 can import them, but are not exported.
 
 - [ ] **A2** `feat(client): add example documents and read_document`. Blocked by: nothing.
   - Write the three example documents in `src/pdc/examples/` by hand, with the layout of the scope document: `registry.json`, `collections/tiny-raw.json`, `manifests/thermo-exploris480-dia-0.1.0.json`. The manifest lists the two files from the table in Facts.
   - `tools/update_hashes.py` writes the SHA-256 of the manifest into the collection index, then the SHA-256 of the updated collection index into the registry index, in that order. It hashes the bytes as written to disk. Write JSON with a fixed indent and `newline="\n"`, so a second run changes nothing.
   - Add a `.gitattributes` entry that marks the examples folder `-text` (the `core.autocrlf` trap in Facts).
   - `remote.py::read_document(url)` returns the bytes of a document from the examples folder, with `url` relative to it. Returning bytes lets A4 hash exactly what it parses.
-  - Reuse: validate the documents with the A1 loaders in `update_hashes.py`. Run it with `uv run` from `client/`.
+  - Reuse: validate the documents with the A1 loaders in `update_hashes.py`. Run it with `uv run` from `client/`. The schema requires 64 lowercase hex characters for every `sha256`, so hand-written documents need a valid placeholder (for example 64 zeros), not `…`.
   - Tests: every example document loads through `read_document`; the `sha256` in the registry index and the collection index match the documents they point to.
 
 - [ ] **A3** `feat(client): download and fetch dataset files`. Blocked by: nothing.
@@ -85,6 +85,7 @@ None open.
 - [ ] **A4** `feat(client): resolve identifiers and list datasets through the registry`. Blocked by: nothing.
   - `resolve("collection/dataset@version")`: registry index, then collection index, then manifest, each through `read_document`; returns a `Dataset` with its collection set. The version is required; an identifier without one, or one the indexes don't list, raises a clear error that names the identifier.
   - Check the SHA-256 of the collection index and manifest bytes against the entry that points to it (see Decided), with the error class from A3.
+  - Pass the document URL as `source` to the A1 parsers, so a `DocumentError` names the document.
   - `list_datasets()` returns all `collection/dataset@version` identifiers from the registry and collection indexes only, never the manifests. It reads collection indexes the same way as `resolve`, so their hashes are checked too.
   - Export `resolve` and `list_datasets`.
   - The one network test: `resolve("tiny-raw/thermo-exploris480-dia@0.1.0")`, then `fetch_dataset`, checks that both files exist. Mark it with a registered pytest marker (for example `network`) that is skipped by default and runs on request; check that the documented opt-in command really runs it.
