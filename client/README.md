@@ -33,7 +33,7 @@ uv run pdc fetch tiny-raw/thermo-exploris480-dia@0.1.0
 uv run pdc fetch tiny-raw/thermo-exploris480-dia@0.1.0 raw/exploris480_ms1_dia_3cycles.raw
 ```
 
-`pdc list` prints one identifier per line. `pdc fetch` downloads the whole dataset, or only the given file, and prints the path of the dataset folder or the file.
+`pdc list` prints one identifier per line. `pdc fetch` downloads the whole dataset, or only the given file, and prints the path of the dataset folder or the file. A walkthrough with saved outputs is in [`notebooks/cli_tutorial.ipynb`](notebooks/cli_tutorial.ipynb).
 
 ## Tests
 
