@@ -1,0 +1,19 @@
+{
+  "schema": "0.1",
+  "id": "thermo-exploris480-dia",
+  "version": "0.1.0",
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/maxperutzlabs-ms/rawtrace-qc/c1d8162a8a9734dd748af303ea375e7cbe9cd4eb/tests/data/thermo/exploris480_ms1_dia_3cycles.raw",
+      "sha256": "581fec9dbc70b5d57d59cf55c0d9e9a71ee5797602c2395249a333f228520dd6",
+      "size": 6400573,
+      "path": "raw/exploris480_ms1_dia_3cycles.raw"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/maxperutzlabs-ms/perutz-ms-contaminants/10ccd5489bf1167b644bed89e271d9731cf63219/contaminants_2026_01.fasta",
+      "sha256": "bfa25172681ea8960e3b67d5119cc0b1a464fe69074fb8d66b025a8fc5366a86",
+      "size": 184092,
+      "path": "fasta/contaminants_2026_01.fasta"
+    }
+  ]
+}

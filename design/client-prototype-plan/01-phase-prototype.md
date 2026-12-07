@@ -65,13 +65,13 @@ None open.
   - Schemas in `src/pdc/schemas/` (`registry-index.json`, `collection-index.json`, `manifest.json`): `schema` is the constant `"0.1"`, no extra fields allowed, `sha256` is 64 lowercase hex characters, plain sources only, no path rules.
   - `documents.py`: frozen dataclasses (`RegistryIndex`, `CollectionEntry`, `CollectionIndex`, `DatasetEntry`, `Manifest`, `Source`, `Dataset(manifest, collection)`; list fields are tuples), `parse_registry_index`, `parse_collection_index`, `parse_manifest` (each `(content: bytes | str, source: str)`), and `load_manifest(path)`. `pdc` exports `Dataset`, `DocumentError` and `load_manifest`; the index parsers have plain names in `documents.py` so A2 and A4 can import them, but are not exported.
 
-- [ ] **A2** `feat(client): add example documents and read_document`. Blocked by: nothing.
-  - Write the three example documents in `src/pdc/examples/` by hand, with the layout of the scope document: `registry.json`, `collections/tiny-raw.json`, `manifests/thermo-exploris480-dia-0.1.0.json`. The manifest lists the two files from the table in Facts.
-  - `tools/update_hashes.py` writes the SHA-256 of the manifest into the collection index, then the SHA-256 of the updated collection index into the registry index, in that order. It hashes the bytes as written to disk. Write JSON with a fixed indent and `newline="\n"`, so a second run changes nothing.
-  - Add a `.gitattributes` entry that marks the examples folder `-text` (the `core.autocrlf` trap in Facts).
-  - `remote.py::read_document(url)` returns the bytes of a document from the examples folder, with `url` relative to it. Returning bytes lets A4 hash exactly what it parses.
-  - Reuse: validate the documents with the A1 loaders in `update_hashes.py`. Run it with `uv run` from `client/`. The schema requires 64 lowercase hex characters for every `sha256`, so hand-written documents need a valid placeholder (for example 64 zeros), not `…`.
-  - Tests: every example document loads through `read_document`; the `sha256` in the registry index and the collection index match the documents they point to.
+- [x] **A2** `feat(client): add example documents and read_document`. Blocked by: nothing.
+  - Done: in the commit with this summary (the plan update is amended into it), reviewed. Deviations: none. Review fix: `update_hashes.py` validates each document with the A1 loaders before it uses or rewrites it.
+  - Example documents in `src/pdc/examples/` (`registry.json`, `collections/tiny-raw.json`, `manifests/thermo-exploris480-dia-0.1.0.json`); the manifest lists the two files from the table in Facts.
+  - `client/tools/update_hashes.py` (`uv run tools/update_hashes.py` from `client/`) writes the manifest hash into the collection index, then the collection index hash into the registry index; JSON with indent 2 and LF, so a second run changes nothing.
+  - `client/.gitattributes` marks `src/pdc/examples/**` as `-text`.
+  - `remote.py::read_document(url)` returns the bytes of a document from the examples folder, with `url` relative to it.
+  - Test `tests/test_examples.py`: walks registry, collection index and manifest through `read_document`, checks the stored hashes and that every document parses.
 
 - [ ] **A3** `feat(client): download and fetch dataset files`. Blocked by: nothing.
   - `remote.py::download(url, dest)` streams a URL with `urllib.request.urlopen` to `dest`, hashes while writing, and returns the SHA-256. It does not compare hashes; that happens in `fetch.py`, per the scope document.
@@ -90,6 +90,7 @@ None open.
   - Export `resolve` and `list_datasets`.
   - The one network test: `resolve("tiny-raw/thermo-exploris480-dia@0.1.0")`, then `fetch_dataset`, checks that both files exist. Mark it with a registered pytest marker (for example `network`) that is skipped by default and runs on request; check that the documented opt-in command really runs it.
   - Tests (offline): `resolve` returns the example dataset with collection `tiny-raw`; a missing version and an unknown identifier raise; a collection index or manifest whose bytes don't match the stored hash raises the mismatch error (for example by monkeypatching `read_document`); `list_datasets` returns `["tiny-raw/thermo-exploris480-dia@0.1.0"]`.
+  - The A2 test `tests/test_examples.py` walks the same path with its own hash checks. If the `resolve` and `list_datasets` tests cover it, merge it into them or remove it.
 
 - [ ] **A5** `feat(client): add pdc CLI and usage docs`. Blocked by: nothing.
   - `cli.py` with argparse: `pdc list` prints one identifier per line; `pdc fetch ID [PATH]` resolves `ID`, then fetches the whole dataset, or only `PATH`, and prints the returned path. Register the `pdc` entry point in `pyproject.toml`.

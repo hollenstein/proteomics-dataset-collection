@@ -1,0 +1,12 @@
+{
+  "schema": "0.1",
+  "id": "tiny-raw",
+  "datasets": [
+    {
+      "id": "thermo-exploris480-dia",
+      "version": "0.1.0",
+      "url": "manifests/thermo-exploris480-dia-0.1.0.json",
+      "sha256": "4076b3eb5cb3f3ca3c44ce93bf55638b742c42f924477d89ae2df36717f2fcde"
+    }
+  ]
+}

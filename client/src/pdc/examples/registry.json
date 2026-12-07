@@ -1,0 +1,10 @@
+{
+  "schema": "0.1",
+  "collections": [
+    {
+      "id": "tiny-raw",
+      "url": "collections/tiny-raw.json",
+      "sha256": "44b7806ea9562a4b34eb0e1c3421d01d234124d99ade155bafc8ff165c20aa19"
+    }
+  ]
+}
