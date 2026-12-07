@@ -20,3 +20,9 @@ build-backend = "uv_build"
 dev = [
     "pytest>=9.2.0",
 ]
+
+[tool.pytest.ini_options]
+addopts = "-m 'not network'"
+markers = [
+    "network: downloads real data; skipped by default, run with `uv run pytest -m network`",
+]

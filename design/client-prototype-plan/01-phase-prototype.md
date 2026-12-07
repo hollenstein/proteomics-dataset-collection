@@ -80,19 +80,14 @@ None open.
   - `fetch.py`: `CACHE_DIR` (`platformdirs`), `HashMismatchError(name, expected, actual)`, `fetch_dataset`, `fetch_file` (an unknown path raises `ValueError`), and the target path check, which compares resolved paths with `is_relative_to` and also rejects the dataset folder itself (`"."`). Downloads go to a `mkstemp` file in `<cache>/tmp/`, which is deleted on any failure.
   - `pdc` exports `fetch_dataset`, `fetch_file` and `HashMismatchError`. The autouse fixture `cache_dir` in `tests/conftest.py` points `CACHE_DIR` to `tmp_path` for all tests.
 
-- [ ] **A4** `feat(client): resolve identifiers and list datasets through the registry`. Blocked by: nothing.
-  - `resolve("collection/dataset@version")`: registry index, then collection index, then manifest, each through `read_document`; returns a `Dataset` with its collection set. The version is required; an identifier without one, or one the indexes don't list, raises a clear error that names the identifier.
-  - Check the SHA-256 of the collection index and manifest bytes against the entry that points to it (see Decided), with `HashMismatchError` from A3; pass the document URL as its `name`.
-  - Pass the document URL as `source` to the A1 parsers, so a `DocumentError` names the document.
-  - `list_datasets()` returns all `collection/dataset@version` identifiers from the registry and collection indexes only, never the manifests. It reads collection indexes the same way as `resolve`, so their hashes are checked too.
-  - Export `resolve` and `list_datasets`.
-  - The one network test: `resolve("tiny-raw/thermo-exploris480-dia@0.1.0")`, then `fetch_dataset`, checks that both files exist. Mark it with a registered pytest marker (for example `network`) that is skipped by default and runs on request; check that the documented opt-in command really runs it.
-  - Tests (offline): `resolve` returns the example dataset with collection `tiny-raw`; a missing version and an unknown identifier raise; a collection index or manifest whose bytes don't match the stored hash raises the mismatch error (for example by monkeypatching `read_document`); `list_datasets` returns `["tiny-raw/thermo-exploris480-dia@0.1.0"]`.
-  - The A2 test `tests/test_examples.py` walks the same path with its own hash checks. If the `resolve` and `list_datasets` tests cover it, merge it into them or remove it.
+- [x] **A4** `feat(client): resolve identifiers and list datasets through the registry`. Blocked by: nothing.
+  - Done: in the commit with this summary (the plan update is amended into it), reviewed. Deviations: none. Review fixes: the missing-version message says the version is required, and a test checks that `list_datasets` rejects a collection index with a wrong hash. Not done, by the scope constraint: a stricter identifier shape check (`a/b/c@1` or `id@1.0/raw/x.raw` get "Unknown dataset", which still names the identifier).
+  - `fetch.py`: `resolve` and `list_datasets` (exported), `REGISTRY_URL = "registry.json"`. Collection indexes and manifests are read through one hash-checking helper (`HashMismatchError` with the document URL as `name`); the URL is also the parsers' `source`. A malformed or unknown identifier raises a plain `ValueError` that names it, like `fetch_file`.
+  - The pytest marker `network` is registered in `pyproject.toml` and deselected by `addopts`; `uv run pytest -m network` runs the one network test (checked). `tests/test_examples.py` was removed; the `resolve` and `list_datasets` tests in `tests/test_fetch.py` cover it.
 
 - [ ] **A5** `feat(client): add pdc CLI and usage docs`. Blocked by: nothing.
   - `cli.py` with argparse: `pdc list` prints one identifier per line; `pdc fetch ID [PATH]` resolves `ID`, then fetches the whole dataset, or only `PATH`, and prints the returned path. Register the `pdc` entry point in `pyproject.toml`.
-  - A short usage section in `client/README.md`: the Python API (`resolve`, `fetch_dataset`, `fetch_file`, `load_manifest`), the two CLI commands, and how to run the network test.
+  - A short usage section in `client/README.md`: the Python API (`resolve`, `fetch_dataset`, `fetch_file`, `load_manifest`), the two CLI commands, and how to run the network test: `uv run pytest -m network` (from A4). Running it by node ID alone deselects it, because `addopts` adds `-m 'not network'`.
   - Not in this step: friendly error output (see Not planned).
   - Tests (offline): `pdc list` output; `pdc fetch` with and without `PATH` prints a path that exists, with `resolve` or the download monkeypatched so no network is needed.
 

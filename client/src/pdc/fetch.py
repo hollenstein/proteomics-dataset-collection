@@ -1,4 +1,9 @@
-"""Fetching dataset files into the cache.
+"""Resolving dataset identifiers and fetching dataset files into the cache.
+
+Identifiers have the form ``collection/dataset@version``. They are resolved
+through the registry index and the collection index to the manifest; the
+SHA-256 of each collection index and manifest is checked against the entry
+that points to it.
 
 Layout of the cache folder:
 
@@ -9,27 +14,104 @@ A file counts as present if it exists at its target path. Files are downloaded
 to ``tmp/`` and renamed to their target path only after the hash check.
 """
 
+import hashlib
 import os
 import tempfile
 from pathlib import Path
 
 import platformdirs
 
-from pdc.documents import Dataset, DocumentError, Source
-from pdc.remote import download
+from pdc.documents import (
+    CollectionEntry,
+    CollectionIndex,
+    Dataset,
+    DocumentError,
+    RegistryIndex,
+    Source,
+    parse_collection_index,
+    parse_manifest,
+    parse_registry_index,
+)
+from pdc.remote import download, read_document
 
 CACHE_DIR = Path(platformdirs.user_cache_dir("pdc", appauthor=False))
 """The cache folder. Read when a function runs, so tests can replace it."""
+
+REGISTRY_URL = "registry.json"
+"""URL of the registry index, as understood by ``read_document``."""
 
 LOCAL_COLLECTION = "_local"
 """Folder name used instead of a collection for manifests from ``load_manifest``."""
 
 
 class HashMismatchError(Exception):
-    """The SHA-256 hash of downloaded bytes does not match the expected hash."""
+    """The SHA-256 hash of a file or document does not match the expected hash."""
 
     def __init__(self, name: str, expected: str, actual: str):
         super().__init__(f"SHA-256 mismatch for {name}: expected {expected}, got {actual}")
+
+
+def resolve(identifier: str) -> Dataset:
+    """Return the dataset ``collection/dataset@version`` from the registry.
+
+    The version is required. Raises ``ValueError`` if the identifier is
+    malformed or not listed in the indexes, and ``HashMismatchError`` if a
+    collection index or manifest does not match its stored hash.
+    """
+    collection_id, _, rest = identifier.partition("/")
+    dataset_id, _, version = rest.partition("@")
+    if not (collection_id and dataset_id and version):
+        raise ValueError(
+            f"Invalid dataset identifier {identifier!r}: "
+            "expected 'collection/dataset@version' (the version is required)"
+        )
+    for collection_entry in _read_registry().collections:
+        if collection_entry.id == collection_id:
+            break
+    else:
+        raise ValueError(
+            f"Unknown dataset {identifier!r}: "
+            f"no collection {collection_id!r} in the registry"
+        )
+    for entry in _read_collection_index(collection_entry).datasets:
+        if entry.id == dataset_id and entry.version == version:
+            content = _read_verified(entry.url, entry.sha256)
+            manifest = parse_manifest(content, source=entry.url)
+            return Dataset(manifest=manifest, collection=collection_id)
+    raise ValueError(
+        f"Unknown dataset {identifier!r}: collection {collection_id!r} "
+        f"has no dataset {dataset_id!r} with version {version!r}"
+    )
+
+
+def list_datasets() -> list[str]:
+    """Return the identifiers ``collection/dataset@version`` of all datasets.
+
+    Reads only the registry index and the collection indexes, not the manifests.
+    """
+    return [
+        f"{collection_entry.id}/{entry.id}@{entry.version}"
+        for collection_entry in _read_registry().collections
+        for entry in _read_collection_index(collection_entry).datasets
+    ]
+
+
+def _read_registry() -> RegistryIndex:
+    return parse_registry_index(read_document(REGISTRY_URL), source=REGISTRY_URL)
+
+
+def _read_collection_index(entry: CollectionEntry) -> CollectionIndex:
+    content = _read_verified(entry.url, entry.sha256)
+    return parse_collection_index(content, source=entry.url)
+
+
+def _read_verified(url: str, sha256: str) -> bytes:
+    """Return the bytes of the document at ``url`` after checking their SHA-256."""
+    content = read_document(url)
+    actual = hashlib.sha256(content).hexdigest()
+    if actual != sha256:
+        raise HashMismatchError(url, sha256, actual)
+    return content
 
 
 def fetch_dataset(ds: Dataset) -> Path:

@@ -1,11 +1,23 @@
 import dataclasses
 import hashlib
 import json
+import re
 
 import pytest
 
-from pdc import DocumentError, HashMismatchError, fetch_dataset, fetch_file, load_manifest
+import pdc.fetch
+from pdc import (
+    DocumentError,
+    HashMismatchError,
+    fetch_dataset,
+    fetch_file,
+    list_datasets,
+    load_manifest,
+    resolve,
+)
+from pdc.remote import read_document
 
+EXAMPLE_ID = "tiny-raw/thermo-exploris480-dia@0.1.0"
 FILES = {"raw/a.raw": b"raw bytes", "fasta/b.fasta": b">protein\nPEPTIDE\n"}
 
 
@@ -82,3 +94,54 @@ def test_target_path_outside_dataset_folder_is_rejected(tmp_path, cache_dir, pat
     with pytest.raises(DocumentError, match="ds@0.1.0"):
         fetch_dataset(ds)
     assert not (cache_dir / "tmp").exists()
+
+
+def test_resolve_example_dataset():
+    ds = resolve(EXAMPLE_ID)
+    assert ds.collection == "tiny-raw"
+    assert (ds.manifest.id, ds.manifest.version) == ("thermo-exploris480-dia", "0.1.0")
+
+
+@pytest.mark.parametrize(
+    "identifier",
+    [
+        "tiny-raw/thermo-exploris480-dia",
+        "tiny-raw/thermo-exploris480-dia@9.9.9",
+        "other/thermo-exploris480-dia@0.1.0",
+    ],
+    ids=["missing-version", "unknown-version", "unknown-collection"],
+)
+def test_resolve_rejects_missing_version_and_unknown_identifier(identifier):
+    with pytest.raises(ValueError, match=re.escape(identifier)):
+        resolve(identifier)
+
+
+@pytest.mark.parametrize(
+    ("read_index", "url"),
+    [
+        (lambda: resolve(EXAMPLE_ID), "collections/tiny-raw.json"),
+        (lambda: resolve(EXAMPLE_ID), "manifests/thermo-exploris480-dia-0.1.0.json"),
+        (list_datasets, "collections/tiny-raw.json"),
+    ],
+    ids=["resolve-collection", "resolve-manifest", "list-collection"],
+)
+def test_document_with_wrong_hash_is_rejected(monkeypatch, read_index, url):
+    def tampered_read_document(requested):
+        content = read_document(requested)
+        return content + b"\n" if requested == url else content
+
+    monkeypatch.setattr(pdc.fetch, "read_document", tampered_read_document)
+    with pytest.raises(HashMismatchError, match=re.escape(url)):
+        read_index()
+
+
+def test_list_datasets():
+    assert list_datasets() == [EXAMPLE_ID]
+
+
+@pytest.mark.network
+def test_fetch_example_dataset_from_network():
+    ds = resolve(EXAMPLE_ID)
+    folder = fetch_dataset(ds)
+    for source in ds.manifest.sources:
+        assert (folder / source.path).is_file()
